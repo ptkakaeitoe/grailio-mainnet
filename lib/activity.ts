@@ -116,3 +116,49 @@ export function toActivity(logs: RawLog[], account: Address): ActivityItem[] {
   }
   return items.sort((x, y) => y.time - x.time || y.id.localeCompare(x.id));
 }
+
+/** One row of the app-wide feed (/analysis): a card sale or a pack opening. */
+export type FeedItem = {
+  id: string;
+  kind: "sale" | "open";
+  /** Unix seconds. */
+  time: number;
+  tx: Hex;
+  cardId: string;
+  /** Sale: buyer. Opening: the card's owner. */
+  wallet: string;
+  seller?: string;
+  /** Sale price (18 decimals, BNB or USDT per inAvax). */
+  amount?: string;
+  inAvax?: boolean;
+  asset?: number;
+  rarity?: number;
+  /** Card value at opening (USDT, 18 decimals). */
+  usdc?: string;
+};
+
+/** Sold and PackOpened logs as feed rows, newest first. */
+export function toFeed(logs: RawLog[]): FeedItem[] {
+  const seen = new Set<string>();
+  const items: FeedItem[] = [];
+  for (const log of logs) {
+    const id = `${log.transactionHash}:${Number(log.logIndex)}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    let ev;
+    try {
+      ev = decodeEventLog({ abi: activityAbi, data: log.data as Hex, topics: log.topics as [Hex, ...Hex[]] });
+    } catch {
+      continue;
+    }
+    const base = { id, time: Number(log.timeStamp), tx: log.transactionHash as Hex };
+    const a = ev.args as Record<string, unknown>;
+    const str = (v: unknown) => (v as bigint).toString();
+    if (ev.eventName === "Sold") {
+      items.push({ ...base, kind: "sale", cardId: str(a.tokenId), wallet: String(a.buyer).toLowerCase(), seller: String(a.seller).toLowerCase(), amount: str(a.price), inAvax: Boolean(a.inAvax) });
+    } else if (ev.eventName === "PackOpened") {
+      items.push({ ...base, kind: "open", cardId: str(a.cardId), wallet: String(a.owner).toLowerCase(), asset: Number(a.asset), rarity: Number(a.rarity), usdc: str(a.usd) });
+    }
+  }
+  return items.sort((x, y) => y.time - x.time || y.id.localeCompare(x.id));
+}

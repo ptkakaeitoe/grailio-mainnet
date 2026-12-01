@@ -79,3 +79,36 @@ export const walletLogs = (wallet: string) => readList(store(), ns, `w:${wallet.
 
 /** A chat room's indexed Message logs, newest first. */
 export const roomLogs = (room: number) => readList(store(), ns, `room:${room}`, ROOM_MAX);
+
+/**
+ * App-wide feed for /analysis: every card sale on the market and every pack
+ * opening. A second, small index (only these two events), so adding it didn't
+ * reset the wallet and chat index above.
+ */
+export const FEED_MAX = 100;
+const SOLD = toEventSelector("Sold(address,uint256,address,address,uint256,uint256,bool)");
+const OPENED = toEventSelector("PackOpened(uint256,uint256,address,uint8,uint8,uint128,bool)");
+const market = addr("collectMarket");
+const feedNs = `feed:56:v2:${keccak256(toBytes(`${packs},${market}`)).slice(2, 10)}`;
+
+export function routeFeedLog(log: StoredLog): { list: string; max: number }[] {
+  if (log.topics[0] === OPENED && log.address === packs) return [{ list: "opens", max: FEED_MAX }];
+  // Sold's first indexed argument is the NFT contract: only Grailio cards.
+  if (log.topics[0] === SOLD && log.address === market && log.topics[1] && BigInt(log.topics[1]) === BigInt(packs)) return [{ list: "sales", max: FEED_MAX }];
+  return [];
+}
+
+/**
+ * publicnode only keeps a few days of logs and answers older ranges with an
+ * empty list, so the feed's backfill reads from 48 Club first (full history,
+ * ranges up to 5,000 blocks).
+ */
+const feedReader = logReader([customRpc, "https://rpc-bsc.48.club", LOGS_RPC], { maxSpan: 4_000 });
+
+export function syncFeed(): Promise<SyncResult> {
+  const address = [packs, market].filter((a) => a !== zeroAddress);
+  return syncIndex({ store: store(), reader: feedReader, ns: feedNs, filter: { address, topics: [[SOLD, OPENED]] }, startBlock, route: routeFeedLog, maxChunks: 30, budgetMs: 8_000 });
+}
+
+/** The latest card sales or pack openings, newest first. */
+export const feedLogs = (list: "sales" | "opens") => readList(store(), feedNs, list, FEED_MAX);

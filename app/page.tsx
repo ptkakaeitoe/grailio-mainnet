@@ -2,6 +2,7 @@ import { ArrowUpRightIcon } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { cleanButton, cleanLink, cn } from "@/components/clean-ui";
+import { HomeFeed } from "@/components/analysis-view";
 import { HeroHands, HeroHandsPhone } from "@/components/hero-hands";
 import { HeroWalletAction } from "@/components/hero-wallet-action";
 import { TokenIcon } from "@/components/token-icon";
@@ -91,7 +92,7 @@ export default function Home() {
           them, partners at the fold. */}
       <section
         id="overview"
-        className="grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto] desk:min-h-[calc(100svh_-_88px)]"
+        className="grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto_auto] desk:min-h-[calc(100svh_-_88px)]"
       >
         <div className="relative isolate grid grid-cols-1 gap-4 py-8 desk:min-h-[520px] desk:grid-cols-2 desk:items-center desk:gap-8 desk:pt-4">
           {/* On phones the column dissolves so the art can lead and the note can close. */}
@@ -140,6 +141,8 @@ export default function Home() {
             ))}
           </ol>
         </div>
+        {/* The latest market sales and pack openings (full lists on /analysis). */}
+        <HomeFeed className="intro [--i:3] pt-4 pb-6" />
         {/* What Grailio runs on: each role on top, its partner (logo and name) underneath. Spread edge to edge on desktop. */}
         <ul
           aria-label="Built on"
